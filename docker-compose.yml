@@ -1,0 +1,324 @@
+version: '3.8'
+
+networks:
+  myheart-network:
+    driver: bridge
+  db-network:
+    driver: bridge
+    internal: true
+
+volumes:
+  auth-postgres-data:
+  patient-mysql-data:
+  medecin-postgres-data:
+  dossier-postgres-data:
+  rdv-mysql-data:
+  facturation-mysql-data:
+  labo-mongo-data:
+  pharmacie-postgres-data:
+
+services:
+  # ============================================================
+  # DATABASES
+  # ============================================================
+
+  auth-postgres:
+    image: postgres:15-alpine
+    container_name: auth-postgres
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: auth_user
+      POSTGRES_PASSWORD: auth_pass
+    volumes:
+      - auth-postgres-data:/var/lib/postgresql/data
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U auth_user -d auth_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  patient-mysql:
+    image: mysql:8.0
+    container_name: patient-mysql
+    environment:
+      MYSQL_DATABASE: patient_db
+      MYSQL_USER: patient_user
+      MYSQL_PASSWORD: patient_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    volumes:
+      - patient-mysql-data:/var/lib/mysql
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  medecin-postgres:
+    image: postgres:15-alpine
+    container_name: medecin-postgres
+    environment:
+      POSTGRES_DB: medecin_db
+      POSTGRES_USER: medecin_user
+      POSTGRES_PASSWORD: medecin_pass
+    volumes:
+      - medecin-postgres-data:/var/lib/postgresql/data
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medecin_user -d medecin_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dossier-postgres:
+    image: postgres:15-alpine
+    container_name: dossier-postgres
+    environment:
+      POSTGRES_DB: dossier_db
+      POSTGRES_USER: dossier_user
+      POSTGRES_PASSWORD: dossier_pass
+    volumes:
+      - dossier-postgres-data:/var/lib/postgresql/data
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dossier_user -d dossier_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rdv-mysql:
+    image: mysql:8.0
+    container_name: rdv-mysql
+    environment:
+      MYSQL_DATABASE: rdv_db
+      MYSQL_USER: rdv_user
+      MYSQL_PASSWORD: rdv_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    volumes:
+      - rdv-mysql-data:/var/lib/mysql
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  facturation-mysql:
+    image: mysql:8.0
+    container_name: facturation-mysql
+    environment:
+      MYSQL_DATABASE: facturation_db
+      MYSQL_USER: facturation_user
+      MYSQL_PASSWORD: facturation_pass
+      MYSQL_ROOT_PASSWORD: root_pass
+    volumes:
+      - facturation-mysql-data:/var/lib/mysql
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  labo-mongo:
+    image: mongo:6.0
+    container_name: labo-mongo
+    environment:
+      MONGO_INITDB_DATABASE: labo_db
+      MONGO_INITDB_ROOT_USERNAME: labo_user
+      MONGO_INITDB_ROOT_PASSWORD: labo_pass
+    volumes:
+      - labo-mongo-data:/data/db
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  pharmacie-postgres:
+    image: postgres:15-alpine
+    container_name: pharmacie-postgres
+    environment:
+      POSTGRES_DB: pharmacie_db
+      POSTGRES_USER: pharmacie_user
+      POSTGRES_PASSWORD: pharmacie_pass
+    volumes:
+      - pharmacie-postgres-data:/var/lib/postgresql/data
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pharmacie_user -d pharmacie_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================
+  # MICROSERVICES
+  # ============================================================
+
+  auth-service:
+    build: ./services/auth-service
+    container_name: auth-service
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: auth_user
+      SPRING_DATASOURCE_PASSWORD: auth_pass
+      JWT_SECRET: myHeartSuperSecretKeyForJWT2024!
+      JWT_EXPIRATION: 86400000
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  patient-service:
+    build: ./services/patient-service
+    container_name: patient-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://patient-mysql:3306/patient_db
+      SPRING_DATASOURCE_USERNAME: patient_user
+      SPRING_DATASOURCE_PASSWORD: patient_pass
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      patient-mysql:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  medecin-service:
+    build: ./services/medecin-service
+    container_name: medecin-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://medecin-postgres:5432/medecin_db
+      SPRING_DATASOURCE_USERNAME: medecin_user
+      SPRING_DATASOURCE_PASSWORD: medecin_pass
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      medecin-postgres:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  dossier-medical-service:
+    build: ./services/dossier-medical-service
+    container_name: dossier-medical-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://dossier-postgres:5432/dossier_db
+      SPRING_DATASOURCE_USERNAME: dossier_user
+      SPRING_DATASOURCE_PASSWORD: dossier_pass
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      dossier-postgres:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  rdv-service:
+    build: ./services/rdv-service
+    container_name: rdv-service
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: rdv-mysql
+      DB_PORT: 3306
+      DB_NAME: rdv_db
+      DB_USER: rdv_user
+      DB_PASSWORD: rdv_pass
+      FACTURATION_SERVICE_URL: http://facturation-service:8085
+      AUTH_SERVICE_URL: http://auth-service:8080
+      PORT: 3000
+    depends_on:
+      rdv-mysql:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  facturation-service:
+    build: ./services/facturation-service
+    container_name: facturation-service
+    ports:
+      - "8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://facturation-mysql:3306/facturation_db
+      SPRING_DATASOURCE_USERNAME: facturation_user
+      SPRING_DATASOURCE_PASSWORD: facturation_pass
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      facturation-mysql:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  labo-service:
+    build: ./services/labo-service
+    container_name: labo-service
+    ports:
+      - "8000:8000"
+    environment:
+      MONGO_URL: mongodb://labo_user:labo_pass@labo-mongo:27017/labo_db?authSource=admin
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      labo-mongo:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  pharmacie-service:
+    build: ./services/pharmacie-service
+    container_name: pharmacie-service
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://pharmacie-postgres:5432/pharmacie_db
+      SPRING_DATASOURCE_USERNAME: pharmacie_user
+      SPRING_DATASOURCE_PASSWORD: pharmacie_pass
+      AUTH_SERVICE_URL: http://auth-service:8080
+    depends_on:
+      pharmacie-postgres:
+        condition: service_healthy
+    networks:
+      - myheart-network
+      - db-network
+
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    ports:
+      - "3001:80"
+    environment:
+      REACT_APP_AUTH_URL: http://localhost:8080
+      REACT_APP_PATIENT_URL: http://localhost:8081
+      REACT_APP_MEDECIN_URL: http://localhost:8082
+      REACT_APP_DOSSIER_URL: http://localhost:8083
+      REACT_APP_RDV_URL: http://localhost:3000
+      REACT_APP_FACTURATION_URL: http://localhost:8085
+      REACT_APP_LABO_URL: http://localhost:8000
+      REACT_APP_PHARMACIE_URL: http://localhost:8086
+    depends_on:
+      - auth-service
+    networks:
+      - myheart-network
