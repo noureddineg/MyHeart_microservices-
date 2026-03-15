@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: pharmacie-service
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: 8500
+      discovery:
+        service-name: pharmacie-service
+        instance-id: pharmacie-service-1
+        health-check-path: /actuator/health
+        health-check-interval: 10s

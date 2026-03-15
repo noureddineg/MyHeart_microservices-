@@ -18,6 +18,43 @@ volumes:
   pharmacie-postgres-data:
 
 services:
+
+  # Consul pour la découverte de services
+  consul:
+    image: hashicorp/consul:latest
+    container_name: consul
+    ports:
+      - "8500:8500"
+    command: "agent -server -bootstrap-expect=1 -ui -client=0.0.0.0"
+    networks:
+      - myheart-network
+    
+    healthcheck:
+        test: ["CMD", "curl", "-f", "http://localhost:8500/v1/status/leader"]
+        interval: 30s
+        timeout: 10s
+        retries: 3
+    #   test: ["CMD", "consul", "info"]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
+
+  # API Gateway
+  api-gateway:
+    build: ./services/api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - CONSUL_HOST=consul
+      - CONSUL_PORT=8500
+    depends_on:
+      consul:
+        condition: service_healthy
+    networks:
+      - myheart-network
+
   # ============================================================
   # DATABASES
   # ============================================================
@@ -139,10 +176,15 @@ services:
     networks:
       - db-network
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--username", "labo_user", "--password", "labo_pass", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping')"]
       interval: 10s
       timeout: 5s
       retries: 5
+    # healthcheck:
+    #   test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 5
 
   pharmacie-postgres:
     image: postgres:15-alpine
@@ -168,16 +210,20 @@ services:
   auth-service:
     build: ./services/auth-service
     container_name: auth-service
-    ports:
-      - "8080:8080"
+    # ports:
+    #   - "8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-postgres:5432/auth_db
       SPRING_DATASOURCE_USERNAME: auth_user
       SPRING_DATASOURCE_PASSWORD: auth_pass
       JWT_SECRET: myHeartSuperSecretKeyForJWT2024!
       JWT_EXPIRATION: 86400000
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       auth-postgres:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -193,8 +239,12 @@ services:
       SPRING_DATASOURCE_USERNAME: patient_user
       SPRING_DATASOURCE_PASSWORD: patient_pass
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       patient-mysql:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -210,8 +260,12 @@ services:
       SPRING_DATASOURCE_USERNAME: medecin_user
       SPRING_DATASOURCE_PASSWORD: medecin_pass
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       medecin-postgres:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -227,8 +281,12 @@ services:
       SPRING_DATASOURCE_USERNAME: dossier_user
       SPRING_DATASOURCE_PASSWORD: dossier_pass
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       dossier-postgres:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -248,8 +306,12 @@ services:
       FACTURATION_SERVICE_URL: http://facturation-service:8085
       AUTH_SERVICE_URL: http://auth-service:8080
       PORT: 3000
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       rdv-mysql:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -265,8 +327,12 @@ services:
       SPRING_DATASOURCE_USERNAME: facturation_user
       SPRING_DATASOURCE_PASSWORD: facturation_pass
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       facturation-mysql:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -280,8 +346,12 @@ services:
     environment:
       MONGO_URL: mongodb://labo_user:labo_pass@labo-mongo:27017/labo_db?authSource=admin
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       labo-mongo:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -297,8 +367,12 @@ services:
       SPRING_DATASOURCE_USERNAME: pharmacie_user
       SPRING_DATASOURCE_PASSWORD: pharmacie_pass
       AUTH_SERVICE_URL: http://auth-service:8080
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
     depends_on:
       pharmacie-postgres:
+        condition: service_healthy
+      consul:
         condition: service_healthy
     networks:
       - myheart-network
@@ -310,15 +384,8 @@ services:
     ports:
       - "3001:80"
     environment:
-      REACT_APP_AUTH_URL: http://localhost:8080
-      REACT_APP_PATIENT_URL: http://localhost:8081
-      REACT_APP_MEDECIN_URL: http://localhost:8082
-      REACT_APP_DOSSIER_URL: http://localhost:8083
-      REACT_APP_RDV_URL: http://localhost:3000
-      REACT_APP_FACTURATION_URL: http://localhost:8085
-      REACT_APP_LABO_URL: http://localhost:8000
-      REACT_APP_PHARMACIE_URL: http://localhost:8086
+      REACT_APP_API_BASE_URL: http://api-gateway:8080
     depends_on:
-      - auth-service
+      - api-gateway
     networks:
       - myheart-network

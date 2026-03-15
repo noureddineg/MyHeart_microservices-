@@ -4,6 +4,15 @@ server:
 spring:
   application:
     name: auth-service
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        service-name: auth-service
+        instance-id: ${spring.application.name}:${random.value}
+        health-check-path: /api/auth/health
+        health-check-interval: 10s
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:5432/auth_db
     username: ${DB_USER:postgres}

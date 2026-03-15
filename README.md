@@ -36,9 +36,9 @@
 
 | Service              | Technologie          | Port | Base de Données  |
 |----------------------|----------------------|------|------------------|
-| auth-service         | Spring Boot + JWT    | 8081 | PostgreSQL:5432  |
-| patient-service      | Spring Boot          | 8082 | MySQL:3306       |
-| medecin-service      | Spring Boot (Hexa.)  | 8083 | PostgreSQL:5433  |
+| auth-service         | Spring Boot + JWT    | 8080 | PostgreSQL:5432  |
+| patient-service      | Spring Boot          | 8081 | MySQL:3306       |
+| medecin-service      | Spring Boot (Hexa.)  | 8082 | PostgreSQL:5433  |
 | dossier-medical      | Spring Boot          | 8084 | PostgreSQL:5434  |
 | rdv-service          | Node.js / Express    | 3000 | MySQL:3307       |
 | facturation-service  | Spring Boot          | 8085 | MySQL:3308       |

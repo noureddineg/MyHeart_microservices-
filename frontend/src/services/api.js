@@ -1,13 +1,15 @@
 import axios from 'axios';
 
-const AUTH_URL = process.env.REACT_APP_AUTH_URL || 'http://localhost:8080';
-const PATIENT_URL = process.env.REACT_APP_PATIENT_URL || 'http://localhost:8081';
-const MEDECIN_URL = process.env.REACT_APP_MEDECIN_URL || 'http://localhost:8082';
-const DOSSIER_URL = process.env.REACT_APP_DOSSIER_URL || 'http://localhost:8083';
-const RDV_URL = process.env.REACT_APP_RDV_URL || 'http://localhost:3000';
-const FACTURATION_URL = process.env.REACT_APP_FACTURATION_URL || 'http://localhost:8085';
-const LABO_URL = process.env.REACT_APP_LABO_URL || 'http://localhost:8000';
-const PHARMACIE_URL = process.env.REACT_APP_PHARMACIE_URL || 'http://localhost:8086';
+const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080';
+
+const AUTH_URL = `${API_BASE_URL}/auth`;
+const PATIENT_URL = `${API_BASE_URL}/patients`;
+const MEDECIN_URL = `${API_BASE_URL}/medecins`;
+const DOSSIER_URL = `${API_BASE_URL}/dossiers`;
+const RDV_URL = `${API_BASE_URL}/rdv`;
+const FACTURATION_URL = `${API_BASE_URL}/facturation`;
+const LABO_URL = `${API_BASE_URL}/labo`;
+const PHARMACIE_URL = `${API_BASE_URL}/pharmacie`;
 
 const h = () => {
   const token = localStorage.getItem('token');

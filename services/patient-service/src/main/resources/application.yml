@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: patient-service
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: 8500
+      discovery:
+        service-name: patient-service
+        instance-id: patient-service-1
+        health-check-path: /actuator/health
+        health-check-interval: 10s

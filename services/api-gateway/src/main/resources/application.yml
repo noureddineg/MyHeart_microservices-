@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    consul:
+      host: ${CONSUL_HOST:localhost}
+      port: ${CONSUL_PORT:8500}
+      discovery:
+        register: false  # La gateway ne s'enregistre pas elle-même
+    gateway:
+      globalcors:
+        add-to-simple-url-handler-mapping: true
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "http://localhost:3001"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/auth/**
+          filters:
+            - StripPrefix=1
+        - id: patient-service
+          uri: lb://patient-service
+          predicates:
+            - Path=/patients/**
+          filters:
+            - StripPrefix=1
+        - id: medecin-service
+          uri: lb://medecin-service
+          predicates:
+            - Path=/medecins/**
+          filters:
+            - StripPrefix=1
+        - id: dossier-medical-service
+          uri: lb://dossier-medical-service
+          predicates:
+            - Path=/dossiers/**
+          filters:
+            - StripPrefix=1
+        - id: rdv-service
+          uri: lb://rdv-service
+          predicates:
+            - Path=/rdv/**
+          filters:
+            - StripPrefix=1
+        - id: facturation-service
+          uri: lb://facturation-service
+          predicates:
+            - Path=/facturation/**
+          filters:
+            - StripPrefix=1
+        - id: labo-service
+          uri: lb://labo-service
+          predicates:
+            - Path=/labo/**
+          filters:
+            - StripPrefix=1
+        - id: pharmacie-service
+          uri: lb://pharmacie-service
+          predicates:
+            - Path=/pharmacie/**
+          filters:
+            - StripPrefix=1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+
+---
+spring:
+  config:
+    activate:
+      on-profile: docker
+  cloud:
+    consul:
+      host: consul
+      port: 8500
