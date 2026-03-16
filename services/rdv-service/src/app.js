@@ -10,6 +10,20 @@ const rdvRoutes = require('./routes/rdvRoutes');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+
+const { Kafka } = require('kafkajs');
+const kafka = new Kafka({ clientId: 'rdv-service', brokers: ['localhost:9092'] });
+const producer = kafka.producer();
+
+const sendRdvEvent = async (rdvData) => {
+  await producer.connect();
+  await producer.send({
+    topic: 'rdv-topic',
+    messages: [{ value: JSON.stringify({ event: 'RDV_CREATED', data: rdvData }) }]
+  });
+  await producer.disconnect();
+};
+
 const fetchMedecin = async (id) => {
   const response = await axios.get(`http://api-gateway:8080/medecins/api/medecins/${id}`);
   return response.data;
